@@ -2,14 +2,17 @@ name: Build & Release APK
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag (e.g. v1.0.0)"
-        required: true
-        default: "v1.0.0"
+        description: "Release tag (optional, e.g. v1.0.0)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -27,6 +30,15 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses & install required platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+          sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -47,6 +59,8 @@ jobs:
           else
             if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
               echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            elif [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
             else
               keytool -genkeypair -v \
                 -keystore debug.keystore \
@@ -61,6 +75,17 @@ jobs:
             echo "BUILD_TYPE=debug" >> "$GITHUB_ENV"
           fi
 
+      - name: Determine release version tag
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            TAG="${{ github.event.inputs.tag_name }}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
       - name: Build APK
         env:
           KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
@@ -73,17 +98,23 @@ jobs:
             GRADLE_CMD="./gradlew"
           fi
           if [ "$BUILD_TYPE" = "release" ]; then
-            $GRADLE_CMD :app:assembleRelease
+            $GRADLE_CMD :app:assembleRelease --no-daemon --stacktrace
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
           else
-            $GRADLE_CMD :app:assembleDebug
+            $GRADLE_CMD :app:assembleDebug --no-daemon --stacktrace
             APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
           fi
           mkdir -p dist
-          TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
-          cp "$APK_SRC" "dist/Ghostline-${TAG}-${BUILD_TYPE}.apk"
-          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          echo "APK_FILE=dist/Ghostline-${TAG}-${BUILD_TYPE}.apk" >> "$GITHUB_ENV"
+          OUT_APK="dist/Ghostline-${RELEASE_TAG}-${BUILD_TYPE}.apk"
+          cp "$APK_SRC" "$OUT_APK"
+          echo "APK_FILE=$OUT_APK" >> "$GITHUB_ENV"
+          ls -lh "$OUT_APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ghostline-${{ env.RELEASE_TAG }}-apk
+          path: ${{ env.APK_FILE }}
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
