@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public privacy-aware user profile and public identity key metadata. Contains no email, phone, password, or private key.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the profile owner" },
+        "username": { "type": "string", "description": "Normalized lowercase unique handle (3-24 chars)" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "bio": { "type": "string", "description": "Short biography" },
+        "website": { "type": "string", "description": "Optional profile website URL" },
+        "photoBase64": { "type": "string", "description": "Optional EXIF-stripped compressed avatar base64" },
+        "privateAccount": { "type": "boolean", "description": "Whether following requires approval" },
+        "discoverable": { "type": "boolean", "description": "Whether profile appears in username search" },
+        "onlineStatusVisible": { "type": "boolean", "description": "Whether online status is shared" },
+        "readReceiptsEnabled": { "type": "boolean", "description": "Whether read receipts are sent" },
+        "typingIndicatorsEnabled": { "type": "boolean", "description": "Whether typing indicators are shared" },
+        "allowCallsFrom": { "type": "string", "enum": ["EVERYONE", "FOLLOWERS", "NOBODY"] },
+        "publicKeyBase64": { "type": "string", "description": "X.509 EC P-256 public identity key for ECDH E2EE" },
+        "safetyFingerprint": { "type": "string", "description": "Short SHA-256 fingerprint of identity public key" },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "username", "displayName", "privateAccount", "discoverable", "publicKeyBase64", "safetyFingerprint", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Atomic unique handle reservation registry keyed by normalized lowercase username.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "createdAt"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Registered authenticated device session for user session visibility and revocation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "platform": { "type": "string" },
+        "publicKeyBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "platform", "status", "lastActiveAt", "createdAt", "updatedAt"]
+    },
+    "FollowRequest": {
+      "title": "FollowRequest",
+      "description": "Pending or processed follow request directed at a target user.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string" },
+        "requesterUsername": { "type": "string" },
+        "requesterDisplayName": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "requesterUsername", "requesterDisplayName", "targetUserId", "status", "createdAt", "updatedAt"]
+    },
+    "FollowerEdge": {
+      "title": "FollowerEdge",
+      "description": "Approved follower relation under a target user.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string" },
+        "followerUsername": { "type": "string" },
+        "followerDisplayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "followerUsername", "createdAt"]
+    },
+    "FollowingEdge": {
+      "title": "FollowingEdge",
+      "description": "Accounts followed by the owning user.",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string" },
+        "targetUsername": { "type": "string" },
+        "targetDisplayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "targetUsername", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Users blocked by the owning user.",
+      "type": "object",
+      "properties": {
+        "blockedId": { "type": "string" },
+        "blockedUsername": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedId", "blockedUsername", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Metadata-only header for an E2EE 1:1 conversation. No plaintext message content stored.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "peerUsernames": { "type": "object" },
+        "disappearingSeconds": { "type": "integer" },
+        "lastSenderId": { "type": "string" },
+        "lastActivityAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "disappearingSeconds", "createdAt", "updatedAt"]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "End-to-end encrypted message envelope (AES-256-GCM ciphertext with ECDH P-256 + HKDF derived key).",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "ciphertextBase64": { "type": "string" },
+        "ivBase64": { "type": "string" },
+        "cryptoVersion": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "IMAGE", "VOICE_NOTE", "SYSTEM"] },
+        "replyToId": { "type": "string" },
+        "reactionEmoji": { "type": "string" },
+        "status": { "type": "string", "enum": ["SENT", "DELIVERED", "READ"] },
+        "edited": { "type": "boolean" },
+        "deletedForAll": { "type": "boolean" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "recipientId", "participantUids", "ciphertextBase64", "ivBase64", "cryptoVersion", "messageType", "status", "edited", "deletedForAll", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social feed post with user-controlled visibility.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorDisplayName": { "type": "string" },
+        "caption": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "FOLLOWERS"] },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorUsername", "authorDisplayName", "caption", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour expiring story with explicit audience setting.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorDisplayName": { "type": "string" },
+        "textContent": { "type": "string" },
+        "bgColorHex": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["EVERYONE", "FOLLOWERS", "CLOSE_FRIENDS"] },
+        "viewersCount": { "type": "integer" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorUsername", "authorDisplayName", "textContent", "bgColorHex", "visibility", "viewersCount", "expiresAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Authenticated WebRTC-ready audio/video call signaling state.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "calleeId": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callerUsername": { "type": "string" },
+        "calleeUsername": { "type": "string" },
+        "callType": { "type": "string", "enum": ["AUDIO", "VIDEO"] },
+        "status": { "type": "string", "enum": ["RINGING", "ACCEPTED", "REJECTED", "ENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "calleeId", "participantUids", "callerUsername", "calleeUsername", "callType", "status", "createdAt", "updatedAt"]
+    },
+    "AbuseReport": {
+      "title": "AbuseReport",
+      "description": "User-submitted moderation report. Never includes plaintext E2EE keys or conversations.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["USER", "POST", "STORY"] },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetId", "targetType", "reason", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Privacy-aware public profile and E2EE public key metadata"
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "UsernameReservation" },
+      "description": "Unique lowercase username registry"
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "DeviceSession" },
+      "description": "User device sessions for revocation control"
+    },
+    "/users/{userId}/follow_requests/{requesterId}": {
+      "schema": { "$ref": "FollowRequest" },
+      "description": "Follow requests targeting userId"
+    },
+    "/users/{userId}/followers/{followerId}": {
+      "schema": { "$ref": "FollowerEdge" },
+      "description": "Approved followers of userId"
+    },
+    "/users/{userId}/following/{targetId}": {
+      "schema": { "$ref": "FollowingEdge" },
+      "description": "Accounts followed by userId"
+    },
+    "/users/{userId}/blocked/{blockedId}": {
+      "schema": { "$ref": "BlockedUser" },
+      "description": "Accounts blocked by userId"
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "Conversation" },
+      "description": "Metadata-only E2EE conversation headers"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "EncryptedMessage" },
+      "description": "End-to-end encrypted message envelopes"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "Post" },
+      "description": "Chronological social posts"
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "Story" },
+      "description": "24-hour expiring stories"
+    },
+    "/call_sessions/{callId}": {
+      "schema": { "$ref": "CallSession" },
+      "description": "Call signaling sessions between two participants"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "AbuseReport" },
+      "description": "Moderation abuse reports"
+    }
+  }
+}
